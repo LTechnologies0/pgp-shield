@@ -131,6 +131,7 @@ class PgpDecryptor {
                         }
                         val ring = secretRing ?: continue
                         val secretKey = ring.getSecretKey(packet.keyID) ?: continue
+                        if (secretKey.publicKey.isRevoked) continue
                         CryptoProgress.stage(CryptoStage.UNLOCK_SECRET)
                         val (clearStream, factory) = if (
                             secretKey.isPrivateKeyEmpty ||

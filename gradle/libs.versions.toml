@@ -2,8 +2,8 @@
 agp = "9.3.1"
 kotlin = "2.4.10"
 ksp = "2.3.10"
-compileSdk = "37"
-targetSdk = "37"
+compileSdk = "38"
+targetSdk = "38"
 minSdk = "26"
 
 core-ktx = "1.19.0"
