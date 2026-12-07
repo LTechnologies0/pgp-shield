@@ -81,7 +81,9 @@ class OverlayCoordinator @Inject constructor(
         val viewId: String?,
     )
 
-    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
+    /** Coroutine scope bound to the accessibility service lifecycle — cancelled on detach. */
+    private val overlayJob = SupervisorJob()
+    private val scope = CoroutineScope(overlayJob + Dispatchers.Main.immediate)
     private val paddingEncoder = PaddingEncoder()
     private val symmetricEncoder = SymmetricEncoder()
     /** Lock-free single-flight: CAS false→true claims the overlay action edge. */
@@ -109,6 +111,7 @@ class OverlayCoordinator @Inject constructor(
     fun detachService() {
         hideAll()
         service = null
+        overlayJob.cancel()
     }
 
     /** Returns `true` when there is a currently tracked editable focus target. */

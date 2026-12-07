@@ -65,7 +65,7 @@ object DebugAgentLog {
                     readTimeout = 2000
                 }
                 conn.outputStream.use { it.write(payload.toString().toByteArray()) }
-                conn.inputStream.close()
+                conn.inputStream.use { it.readBytes() }
                 conn.disconnect()
             }
         }.start()

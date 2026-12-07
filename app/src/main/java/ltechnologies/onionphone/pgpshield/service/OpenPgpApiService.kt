@@ -96,6 +96,10 @@ class OpenPgpApiService : Service() {
 
     private val cryptoDispatcher = Dispatchers.Default
     private val outputPipes = ConcurrentHashMap<Int, ParcelFileDescriptor>()
+    /** Monotonic counter for unique PendingIntent request codes — avoids String.hashCode() collisions. */
+    private val pendingIntentCounter = java.util.concurrent.atomic.AtomicInteger(0x4000)
+
+    private fun nextPendingIntentCode(): Int = pendingIntentCounter.getAndIncrement()
 
     private fun requireVaultUnlocked() {
         if (appLockManager.state.value != AppLockState.UNLOCKED) {
@@ -860,7 +864,7 @@ class OpenPgpApiService : Service() {
         }
         return PendingIntent.getActivity(
             this,
-            query.hashCode() xor 0x7E11_0A11,
+            nextPendingIntentCode(),
             importIntent,
             apiInteractionPiFlags(),
         )
@@ -886,7 +890,7 @@ class OpenPgpApiService : Service() {
         }
         return PendingIntent.getActivity(
             this,
-            problemId.hashCode() xor 0x1ACEC0DE,
+            nextPendingIntentCode(),
             intent,
             apiInteractionPiFlags(),
         )
@@ -1356,7 +1360,7 @@ class OpenPgpApiService : Service() {
         }
         return PendingIntent.getActivity(
             this,
-            displayCode.hashCode() xor 0xA070C0DE.toInt(),
+            nextPendingIntentCode(),
             intent,
             apiInteractionPiFlags(),
         )
@@ -1665,7 +1669,7 @@ class OpenPgpApiService : Service() {
         }
         val pending = PendingIntent.getActivity(
             this,
-            packageName.hashCode() xor masterKeyIds.contentHashCode() xor 0x4B4559,
+            nextPendingIntentCode(),
             grant,
             apiInteractionPiFlags(),
         )
@@ -1679,7 +1683,7 @@ class OpenPgpApiService : Service() {
         if (keyId == 0L) return false
         val masterId = findSignerSummary(keyId)?.masterKeyId ?: keyId
         val allowed = apiAllowedKeyDao.allowedKeyIds(packageName)
-        return allowed.isEmpty() || masterId in allowed || keyId in allowed
+        return !allowed.isEmpty() && (masterId in allowed || keyId in allowed)
     }
 
     private fun readInput(input: ParcelFileDescriptor?): ByteArray {
@@ -1691,16 +1695,11 @@ class OpenPgpApiService : Service() {
 
     private fun writeOutput(pipeId: Int, bytes: ByteArray?) {
         val writeEnd = outputPipes.remove(pipeId) ?: return
-        runCatching {
-            if (bytes == null || bytes.isEmpty()) {
-                writeEnd.close()
-                return
-            }
-            ParcelFileDescriptor.AutoCloseOutputStream(writeEnd).use { it.write(bytes) }
-        }.onFailure {
-            Timber.w(it, "Failed writing OpenPGP pipe %s", pipeId)
-            runCatching { writeEnd.close() }
+        if (bytes == null || bytes.isEmpty()) {
+            writeEnd.close()
+            return
         }
+        ParcelFileDescriptor.AutoCloseOutputStream(writeEnd).use { it.write(bytes) }
     }
 
     /** Closes any dangling output pipes when the service is torn down. */
@@ -1742,7 +1741,7 @@ class OpenPgpApiService : Service() {
         }
         val pending = PendingIntent.getActivity(
             this,
-            packageName.hashCode(),
+            nextPendingIntentCode(),
             grant,
             apiInteractionPiFlags(),
         )
@@ -1762,7 +1761,7 @@ class OpenPgpApiService : Service() {
         }
         val pending = PendingIntent.getActivity(
             this,
-            packageName.hashCode() xor 0x1111_2222,
+            nextPendingIntentCode(),
             unlock,
             apiInteractionPiFlags(),
         )
@@ -1778,7 +1777,7 @@ class OpenPgpApiService : Service() {
         }
         val pending = PendingIntent.getActivity(
             this,
-            packageName.hashCode() xor 0x5A5A_5A5A,
+            nextPendingIntentCode(),
             prompt,
             apiInteractionPiFlags(),
         )
@@ -1804,7 +1803,7 @@ class OpenPgpApiService : Service() {
         }
         val pending = PendingIntent.getActivity(
             this,
-            packageName.hashCode() xor 0xA5A5_A5A5.toInt(),
+            nextPendingIntentCode(),
             picker,
             apiInteractionPiFlags(),
         )
@@ -1823,7 +1822,7 @@ class OpenPgpApiService : Service() {
         }
         val pending = PendingIntent.getActivity(
             this,
-            packageName.hashCode() xor 0x3C3C3C3C,
+            nextPendingIntentCode(),
             picker,
             apiInteractionPiFlags(),
         )
